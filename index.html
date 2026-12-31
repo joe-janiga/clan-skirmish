@@ -50,7 +50,7 @@ header h1{font-size:32px}
 .panel{background:var(--deep);border-radius:12px;padding:16px;margin:8px 0;display:grid;gap:12px}
 @media(min-width:760px){#play{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(280px,1fr);gap:28px;align-items:start}#tray{top:12px;bottom:auto}}
 </style>
-<header><div><h1>Clan skirmish</h1><p id="ver">v0.4.2 &middot; Cinder</p></div><div style="display:flex;gap:6px"><button id="snd" aria-label="Sound" style="width:44px;padding:0;display:grid;place-items:center"></button><button id="jo" hidden>Join</button><button id="new">New</button></div></header>
+<header><div><h1>Clan skirmish</h1><p id="ver">v0.4.3 &middot; Cinder</p></div><div style="display:flex;gap:6px"><button id="snd" aria-label="Sound" style="width:44px;padding:0;display:grid;place-items:center"></button><button id="jo" hidden>Join</button><button id="new">New</button></div></header>
 <main>
 <div class="panel" id="codebar" hidden><h3>Match code: <span id="code" style="font-size:24px;letter-spacing:.12em"></span></h3><p>They tap Join and enter it.</p></div>
 <div id="play">
@@ -103,7 +103,7 @@ h2{font-size:36px}header h1{font-size:clamp(20px,7.2vw,33px);line-height:.95;whi
 button,#card,.panel,.u img{border:2px solid transparent;border-image:var(--i-plate) 9/calc(9*var(--u))/0 stretch;image-rendering:pixelated}
 button{border-radius:0;background:var(--i-iron) 0 0/calc(48*var(--u)) padding-box;box-shadow:0 3px #08070b;text-shadow:0 1px #08070b,0 2px 3px #08070b;color:var(--ink)}
 button:active:not(:disabled){transform:translateY(3px);box-shadow:0 0 #08070b;filter:brightness(1.25)}
-button:disabled{opacity:1;color:#8d8893}button:disabled img,button:disabled .c{opacity:.38;filter:grayscale(.7)}
+button:disabled,button.off{opacity:1;color:#8d8893}button:disabled img,button:disabled .c,button.off img,button.off .c{opacity:.38;filter:grayscale(.7)}
 button[type=submit],#ready{background:var(--i-ember) 0 0/calc(48*var(--u)) padding-box!important;border-image-source:var(--i-hot);color:#fff!important}
 header button{min-height:44px;padding:4px 14px}
 #play>#tray{padding:5px 16px 10px;margin:0 -16px;background:var(--i-dark) 0 0/calc(48*var(--u));box-shadow:inset 0 2px #08070b,inset 0 4px #45434f,inset 0 6px #08070b;padding-top:9px}
@@ -118,6 +118,7 @@ header button{min-height:44px;padding:4px 14px}
 #pts i{position:relative}#pts i.paid::after{content:"";position:absolute;inset:0;background:var(--i-cuse) 50%/22px no-repeat;animation:paid .42s forwards cubic-bezier(.5,0,.9,.5)}@keyframes paid{30%{transform:translateY(-7px) scale(1.15)}to{transform:translateY(-58px) scale(.5);opacity:0}}
 #lvs{border:0;margin:0;padding:0}#lvs legend{padding:0;margin-bottom:6px}#lvs div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}#lvs button{padding:6px 0;font-size:16px}
 #lvs [aria-checked=true]{color:#fff;background:var(--i-ember) 0 0/calc(48*var(--u)) padding-box;border-image-source:var(--i-hot)}#lvd{font-size:15px;color:var(--soft);margin-top:8px}
+#info span b{display:block;font-size:16px;line-height:1.25}#info span small{display:block;font-size:15px;line-height:1.25;color:var(--soft)}
 /* the barracks and the window for a tapped piece */
 #shop button{padding:3px 0 6px}
 #shop button[aria-pressed=true],#power[aria-pressed=true]{outline:3px solid var(--clan);outline-offset:-1px;background-image:linear-gradient(color-mix(in srgb,var(--clan) 34%,#0000),color-mix(in srgb,var(--clan) 12%,#0000)),var(--i-iron);background-size:auto,calc(48*var(--u))}
@@ -145,7 +146,7 @@ header button{min-height:44px;padding:4px 14px}
 <section class="band"><div class="in"><h2>Units</h2><div id="sheet"></div></div></section>
 <section class="band"><div class="in"><h2>Load a turn code</h2><p>Paste the code the other player sent you.</p><textarea id="in" rows="3" aria-label="Turn code" style="margin:12px 0"></textarea><button id="load">Load turn</button> <span id="lmsg" role="status"></span><h2 style="margin-top:32px">Recent moves</h2><ul id="log"></ul></div></section>
 </main>
-<script src="art.js?v=0.4.2"></script>
+<script src="art.js?v=0.4.3"></script>
 <script id="engine">
 // ---- Tuning: change numbers here ----
 const R={income:5,first:3,cap:10,base:12,camp:5,cool:3,sight:2,burn:4};
@@ -682,7 +683,7 @@ let S={...fresh(0,1,2),lv:1},sel=null,peek=null,lastT=0,turnPts=-1,mode=null,his
 const eyes=()=>S.win>=0?2:cover?-1:S.mode==3?net.seat:S.mode==2?0:lock?1-S.p:S.p;
 const sight=()=>{const e=eyes();return e==2?new Set(CELLS):e<0?new Set():vis(S,e)};
 let lastFx=0,wipe=true,lastV=new Set();
-let undoing=false,lastGold=0;
+let undoing=false,lastGold=0,look=null;const SHORT={boiler:'Explodes when killed: 2 damage to all beside it.',marks:'Shoots further than it sees.',Overheat:'+2 on one unit’s next attack this turn.',Freeze:'1 damage, and the enemy loses its next turn.','Second wind':'One unit that has acted can act again.'},two=(a,b)=>`<span><b>${a}</b><small>${b}</small></span>`,stats=q=>`${q.hp} health, ${q.mv} move, ${q.atk} attack, ${q.rg} range, ${q.see} sight`;
 const col=o=>C[S.clan[o]].col;
 
 function draw(){
@@ -712,14 +713,15 @@ function draw(){
  else if(S.mode==3&&net.gone)t='This match no longer exists.';
  else if(S.mode==3&&!my&&!u)t=net.full?`You are ${k.n}. Waiting for ${C[S.clan[1-w]].n} to finish their turn.`:'Your turn is saved. Waiting for the other player to join with your code.';
  else if(busy)t=`${C[S.clan[1]].n} is moving in the fog...`;
- else if(mode?.spawn){const q=U[mode.spawn];t=`${q.n}: ${q.hp} health, ${q.mv} move, ${q.atk} attack${q.heal?`, ${q.heal} heal`:''}, ${q.rg} range, ${q.see} sight. Tap a lit hex.`}
- else if(mode=='power')t=`${k.pw}: ${k.ask}`;
+ else if(mode?.spawn)t=two(SHORT[mode.spawn]||U[mode.spawn].d,stats(U[mode.spawn])+'.')
+ else if(mode=='power')t=two(SHORT[k.pw]||k.d,k.ask);
  else{const old=S.log.filter(l=>l[0]==S.t-1&&l[1][w]).slice(0,2).map(l=>l[1][w]).reverse(),can=S.u.some(u=>usable(S,u));
   t=old.length&&S.pts[w]==turnPts?old.join('. ')+'.':can?'Tap a lit unit to use it, or spawn one below.':pts&&spawns(S).length?'Pick a unit to spawn.':'Nothing left to do. End your turn.'}
- $('info').textContent=(S.mode==3&&net.err?net.err+' ':'')+t;
+ if(look&&S.win<0){if(look=='power')t=two(SHORT[k.pw]||k.d,S.cd[w]?`Ready in ${S.cd[w]} turn${S.cd[w]>1?'s':''}. Costs ${k.pc} gold.`:pts<k.pc?`You need ${k.pc} gold for this.`:'Nothing to use it on right now.');else{const q=U[look];t=two(SHORT[look]||q.d,(q.cost>pts?`Needs ${q.cost} gold. `:'')+stats(q)+'.')}}
+ $('info').innerHTML=(S.mode==3&&net.err?net.err+' ':'')+t;
  card(u,beastAt,my,w);
- $('shop').innerHTML=roster(S.clan[w]).map(r=>`<button data-k="${r}" aria-label="${U[r].n}, costs ${U[r].cost}" aria-pressed="${mode?.spawn==r}" ${my&&U[r].cost<=pts&&spawns(S).length?'':'disabled'}>${icon(r,S.clan[w])}<span>${U[r].n}</span>${dots(U[r].cost)}</button>`).join('');
- $('power').innerHTML=k.pw+(S.cd[w]?`<small>ready in ${S.cd[w]} turn${S.cd[w]>1?'s':''}</small>`:dots(k.pc));$('power').setAttribute('aria-pressed',mode=='power');$('power').disabled=!my||!canPower(S);
+ $('shop').innerHTML=roster(S.clan[w]).map(r=>`<button data-k="${r}" aria-label="${U[r].n}, costs ${U[r].cost}" aria-pressed="${mode?.spawn==r||look==r}" class="${my&&U[r].cost<=pts&&spawns(S).length?'':'off'}">${icon(r,S.clan[w])}<span>${U[r].n}</span>${dots(U[r].cost)}</button>`).join('');
+ $('power').innerHTML=k.pw+(S.cd[w]?`<small>ready in ${S.cd[w]} turn${S.cd[w]>1?'s':''}</small>`:dots(k.pc));$('power').setAttribute('aria-pressed',mode=='power'||look=='power');$('power').className=!my||!canPower(S)?'off':'';
  $('undo').disabled=!my||!hist.length;$('end').disabled=!my;const over=pts+R.income-R.cap;$('end').innerHTML='End turn'+(my&&pts?`<small>${over>0?`wastes ${over} gold`:`saves ${pts} gold`}</small>`:'');$('end').className=my&&!S.u.some(u=>usable(S,u))&&!(pts&&spawns(S).length)?'go':'';
  $('send').hidden=!lock;$('pass').hidden=!cover||form();$('who').textContent=`Pass the phone to ${C[S.clan[S.p]].n}.`;$('ctl').hidden=lock||cover||form();$('codebar').hidden=!(S.mode==3&&net?.code&&!net.full&&!net.gone&&S.win<0);$('code').textContent=net?.code||'';if(lock)$('out').value=pack(S);
  $('log').innerHTML=S.log.map(l=>me==2?l[1][0]||l[1][1]:me<0?null:l[1][me]).filter(Boolean).map(l=>`<li>${esc(l)}</li>`).join('')||'<li>Nothing yet.</li>';
@@ -744,7 +746,7 @@ const opening=()=>{if(S.t==1&&!S.u.length&&S.win<0)ban('Cinder','Bring down the 
 const save=()=>hist.push(JSON.stringify(S));
 // Seeing new ground is permanent: no undoing a scout's peek.
 const settle=()=>{if(hist.length&&JSON.parse(hist.at(-1)).sn.length<S.sn.length||S.win>=0)hist=[];draw();push()};
-$('board').onclick=e=>{const c=Stage.hexAt(e);Stage.hurry();if(c==null||busy||lock||cover)return;
+$('board').onclick=e=>{const c=Stage.hexAt(e);Stage.hurry();if(c==null||busy||lock||cover)return;look=null;
  const mine=S.mode!=3||S.p==net.seat&&!net.gone;
  const u=S.u.find(u=>u.i==sel),v=sight().has(c)?at(S,c):null;
  if(S.win<0&&mine){
@@ -754,13 +756,13 @@ $('board').onclick=e=>{const c=Stage.hexAt(e);Stage.hurry();if(c==null||busy||lo
   if(targets(S,u).includes(c)){save();const ev=doAct(S,u,c);if(!S.u.includes(u)||!usable(S,u))sel=null;settle();return pops(ev)}
   if(reach(S,u).includes(c)){save();const ev=doMove(S,u,c);if(ev.length)hist=[];if(!targets(S,u).length)sel=null;settle();return pops(ev)}}}
  sel=v&&v.i!=sel?v.i:null;if(v||BASE.includes(c))Stage.tap(c);peek=!v&&(S.nests.includes(c)||BASE.includes(c))&&peek!=c?c:null;draw()};
-$('shop').onclick=e=>{const k=e.target.closest('button')?.dataset.k;if(!k)return;mode=mode?.spawn==k?null:{spawn:k};sel=peek=null;draw()};
-$('power').onclick=()=>{mode=mode=='power'?null:'power';sel=peek=null;draw()};
+$('shop').onclick=e=>{const b=e.target.closest('button'),k=b?.dataset.k;if(!k)return;if(b.className=='off'){look=look==k?null:k;mode=null}else{mode=mode?.spawn==k?null:{spawn:k};look=null}sel=peek=null;draw()};
+$('power').onclick=()=>{if($('power').className=='off'){look=look=='power'?null:'power';mode=null}else{mode=mode=='power'?null:'power';look=null}sel=peek=null;draw()};
 $('ready').onclick=()=>{cover=false;draw()};
 const bell=()=>{$('snd').innerHTML=`<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9v6h4l5 4V5L8 9Z" fill="currentColor"/>${Stage.loud?'<path d="M16 9q2 3 0 6M19 6q4 6 0 12"/>':'<path d="M16 9l6 6M22 9l-6 6"/>'}</svg>`;$('snd').setAttribute('aria-pressed',Stage.loud)};bell();
 try{Stage.loud=localStorage.getItem('clanskirmishsound')!='off'}catch{}bell();$('snd').onclick=()=>{Stage.loud=!Stage.loud;try{localStorage.setItem('clanskirmishsound',Stage.loud?'on':'off')}catch{}bell();Stage.wake();setTimeout(()=>sfx('heal'),60)};
-$('undo').onclick=()=>{S=JSON.parse(hist.pop());sel=mode=peek=null;undoing=true;draw();undoing=false;push()};
-$('end').onclick=()=>{endTurn(S);hist=[];sel=mode=peek=null;if(S.mode==1)lock=true;if(S.mode==0)cover=true;if(S.mode==2)bot();draw();push()};
+$('undo').onclick=()=>{S=JSON.parse(hist.pop());sel=mode=peek=look=null;undoing=true;draw();undoing=false;push()};
+$('end').onclick=()=>{endTurn(S);hist=[];sel=mode=peek=look=null;if(S.mode==1)lock=true;if(S.mode==0)cover=true;if(S.mode==2)bot();draw();push()};
 const form=()=>!$('setup').hidden||!$('join').hidden;
 let game=0;
 function bot(){busy=true;const g=game;let n=0;const seen=b=>{const V=sight();return b.spawn||b.power!=null?V.has(b.c??b.power):V.has(b.u.c)||V.has(b.c)||b.t!=null&&(V.has(b.t)||BASE.includes(b.t))};
@@ -778,9 +780,9 @@ $('new').onclick=()=>{$('mode').value='2';setup(true)};$('cancel').onclick=()=>s
 $('c0').onchange=$('c1').onchange=e=>{if($('c0').value==$('c1').value){const o=e.target.id=='c0'?$('c1'):$('c0');o.value=(+o.value+1)%4}};
 $('setup').onsubmit=async e=>{e.preventDefault();const live=$('mode').value=='3';$('sm').textContent='';
  if(live){$('sm').textContent='Setting up the live match...';if(!await host())return}
- game++;wipe=true;BOT[0]=BOT[1]=null;if(!live)net=null;busy=lock=cover=false;hist=[];sel=mode=peek=null;if(!live)S=fresh(+$('c0').value,+$('c1').value,+$('mode').value,$('camps').checked),S.lv=lv;$('sm').textContent='';setup(false);scrollTo({top:0});opening()};
+ game++;wipe=true;BOT[0]=BOT[1]=null;if(!live)net=null;busy=lock=cover=false;hist=[];sel=mode=peek=look=null;if(!live)S=fresh(+$('c0').value,+$('c1').value,+$('mode').value,$('camps').checked),S.lv=lv;$('sm').textContent='';setup(false);scrollTo({top:0});opening()};
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('out').value);$('copy').textContent='Copied'}catch{$('out').focus();$('out').select();$('copy').textContent='Select and copy the code above'}setTimeout(()=>$('copy').textContent='Copy code',2500)};
-$('load').onclick=()=>{try{const n=unpack($('in').value);game++;wipe=true;net=null;S=n;busy=lock=cover=false;hist=[];sel=mode=peek=null;$('setup').hidden=$('join').hidden=true;$('in').value='';$('lmsg').textContent='';draw();scrollTo({top:0})}catch{$('lmsg').textContent='That code is incomplete. Copy the whole message and try again.'}};
+$('load').onclick=()=>{try{const n=unpack($('in').value);game++;wipe=true;net=null;S=n;busy=lock=cover=false;hist=[];sel=mode=peek=look=null;$('setup').hidden=$('join').hidden=true;$('in').value='';$('lmsg').textContent='';draw();scrollTo({top:0})}catch{$('lmsg').textContent='That code is incomplete. Copy the whole message and try again.'}};
 // ---- Live play: one shared match, kept in the page's database ----
 let db=null,uid=null,ref=null,off=null,first=true,sending=false,dirty=false;
 const NOEDIT='You can watch but not play. Ask the owner to invite you by email as an Editor, then reload this page.';
@@ -804,7 +806,7 @@ function onData(snap){if(!net||S.mode!=3)return;const sure=!snap.metadata.fromCa
  if(doc&&doc.gid==net.gid){net.full=!!doc.seats?.b;if(Number.isInteger(doc.rev)&&doc.rev>net.rev)take(doc);else if(first&&sure&&doc.rev<net.rev){net.rev=doc.rev;push()}}
  else if(sure)net.gone=true;
  if(sure)first=false;draw()}
-function take(d){let n;try{n=unpack(d.state)}catch{return false}n.mode=3;const old=S,same=old.mode==3&&old.n<=n.n;S=n;net.rev=d.rev;hist=[];sel=mode=peek=null;lock=cover=busy=false;draw();
+function take(d){let n;try{n=unpack(d.state)}catch{return false}n.mode=3;const old=S,same=old.mode==3&&old.n<=n.n;S=n;net.rev=d.rev;hist=[];sel=mode=peek=look=null;lock=cover=busy=false;draw();
  if(same){const ev=[];for(const u of n.u){const o=old.u.find(x=>x.i==u.i);if(o&&o.h!=u.h)ev.push([u.c,(u.h>o.h?'+':'-')+Math.abs(u.h-o.h)])}[0,1].forEach(o=>{if(n.base[o]<old.base[o])ev.push([BASE[o],'-'+(old.base[o]-n.base[o])])});pops(ev)}return true}
 $('jo').onclick=()=>{$('setup').hidden=true;$('join').hidden=false;$('jm').textContent='';if(!$('mc').value)try{$('mc').value=localStorage.getItem('clanskirmishcode')||''}catch{}draw();$('mc').focus()};
 $('jc').onclick=()=>{$('join').hidden=true;draw()};
