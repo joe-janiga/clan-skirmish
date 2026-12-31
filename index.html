@@ -50,7 +50,7 @@ header h1{font-size:32px}
 .panel{background:var(--deep);border-radius:12px;padding:16px;margin:8px 0;display:grid;gap:12px}
 @media(min-width:760px){#play{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(280px,1fr);gap:28px;align-items:start}#tray{top:12px;bottom:auto}}
 </style>
-<header><div><h1>Clan skirmish</h1><p id="ver">v0.4.1 &middot; Cinder</p></div><div style="display:flex;gap:6px"><button id="snd" aria-label="Sound" style="width:44px;padding:0;display:grid;place-items:center"></button><button id="jo" hidden>Join</button><button id="new">New</button></div></header>
+<header><div><h1>Clan skirmish</h1><p id="ver">v0.4.2 &middot; Cinder</p></div><div style="display:flex;gap:6px"><button id="snd" aria-label="Sound" style="width:44px;padding:0;display:grid;place-items:center"></button><button id="jo" hidden>Join</button><button id="new">New</button></div></header>
 <main>
 <div class="panel" id="codebar" hidden><h3>Match code: <span id="code" style="font-size:24px;letter-spacing:.12em"></span></h3><p>They tap Join and enter it.</p></div>
 <div id="play">
@@ -69,7 +69,8 @@ header h1{font-size:32px}
   <label>Bottom clan, moves first <select id="c0"></select></label>
   <label>Top clan <select id="c1"></select></label>
   <label>How you play <select id="mode"><option value="2">Against the bot</option><option value="0">Two players, one phone</option><option value="1">Two phones, texting turn codes</option></select></label>
-  <label><input type="checkbox" id="camps" checked> Beasts on the flanks</label>
+  <fieldset id="lvs"><legend>Bot level</legend><div role="radiogroup" aria-label="Bot level"></div><p id="lvd"></p></fieldset>
+ <label><input type="checkbox" id="camps" checked> Beasts on the flanks</label>
   <div style="display:flex;gap:8px"><button type="submit" style="background:var(--act);color:#241711">Start</button><button type="button" id="cancel">Cancel</button></div><p id="sm" role="status"></p>
  </form>
  <div class="panel" id="send" hidden><h3>Your turn is done. Send this code.</h3><p>The other player opens this page and pastes it under "Load a turn code". The code holds the whole board, so no pasting your own.</p><textarea id="out" readonly rows="3"></textarea><button id="copy">Copy code</button></div>
@@ -115,6 +116,8 @@ header button{min-height:44px;padding:4px 14px}
 .c{height:9px;gap:2px;margin-top:3px}.c i{width:9px;height:9px;border-radius:0;background:var(--i-pip) 0 0/9px;image-rendering:pixelated}
 #info{text-shadow:0 1px #08070b,0 0 4px #08070b,0 0 8px #08070b}
 #pts i{position:relative}#pts i.paid::after{content:"";position:absolute;inset:0;background:var(--i-cuse) 50%/22px no-repeat;animation:paid .42s forwards cubic-bezier(.5,0,.9,.5)}@keyframes paid{30%{transform:translateY(-7px) scale(1.15)}to{transform:translateY(-58px) scale(.5);opacity:0}}
+#lvs{border:0;margin:0;padding:0}#lvs legend{padding:0;margin-bottom:6px}#lvs div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}#lvs button{padding:6px 0;font-size:16px}
+#lvs [aria-checked=true]{color:#fff;background:var(--i-ember) 0 0/calc(48*var(--u)) padding-box;border-image-source:var(--i-hot)}#lvd{font-size:15px;color:var(--soft);margin-top:8px}
 /* the barracks and the window for a tapped piece */
 #shop button{padding:3px 0 6px}
 #shop button[aria-pressed=true],#power[aria-pressed=true]{outline:3px solid var(--clan);outline-offset:-1px;background-image:linear-gradient(color-mix(in srgb,var(--clan) 34%,#0000),color-mix(in srgb,var(--clan) 12%,#0000)),var(--i-iron);background-size:auto,calc(48*var(--u))}
@@ -142,7 +145,7 @@ header button{min-height:44px;padding:4px 14px}
 <section class="band"><div class="in"><h2>Units</h2><div id="sheet"></div></div></section>
 <section class="band"><div class="in"><h2>Load a turn code</h2><p>Paste the code the other player sent you.</p><textarea id="in" rows="3" aria-label="Turn code" style="margin:12px 0"></textarea><button id="load">Load turn</button> <span id="lmsg" role="status"></span><h2 style="margin-top:32px">Recent moves</h2><ul id="log"></ul></div></section>
 </main>
-<script src="art.js?v=0.4.1"></script>
+<script src="art.js?v=0.4.2"></script>
 <script id="engine">
 // ---- Tuning: change numbers here ----
 const R={income:5,first:3,cap:10,base:12,camp:5,cool:3,sight:2,burn:4};
@@ -243,6 +246,12 @@ function endTurn(S){const ev=[];for(const u of[...S.u])if(u.o==S.p&&S.u.includes
 const BW={val:{scout:.9,mender:2,guard:3.3,marks:3.2,boiler:4.4,harpoon:4.8,caller:4.7,duel:4.7},
  adv:{scout:.12,mender:.1,guard:.28,marks:.14,boiler:.3,harpoon:.2,caller:.2,duel:.28},
  base:20,bank:.8,hang:.35,view:.02,ghost:.6,reply:.7,crowd:5,extra:1.4,push:.7,heat:.25,late:.02,vary:.5,whim:.3,beam:10,keep:14,cap:3000,ms:700};
+// How good the bot is. Every level plays by your rules, with your gold and your fog; the weaker ones think less.
+// acts: things it will do in a turn; miss: how often it overlooks an attack; whim: how loosely it picks among good plans;
+// reply: how much it worries about your answer; hang: how much it minds leaving a unit in danger; push: how hard it marches on you.
+Object.assign(BW,{acts:99,miss:0,shy:0});
+const LV=[{acts:3,miss:.45,whim:5,reply:0,hang:.05,beam:3,keep:8,push:.4,heat:.1,shy:.6},{acts:4,miss:.36,whim:4,reply:.05,hang:.08,beam:3,keep:8,push:.45,heat:.12,shy:.45},{acts:4,miss:.24,whim:3,reply:.2,hang:.15,beam:4,keep:8,push:.5,heat:.15,shy:.25},{}],LVN=['Easy','Normal','Hard','Brutal'];
+const dull=(S,a,b)=>BW.miss&&((a*7919+b*104729+S.t*15485863)%1000+1000)%1000<BW.miss*1000;
 const VIEW={};for(const n of[2,3])VIEW[n]=Object.fromEntries(CELLS.map(a=>[a,CELLS.filter(b=>sees(a,b,n)).length]));
 const worth=u=>BW.val[u.k]*(.45+.55*u.h/U[u.k].hp)+u.b*2;
 const baseWorth=h=>BW.base*Math.sqrt(h/R.base);
@@ -260,7 +269,7 @@ function recall(S){const p=S.p;let m=BOT[p];if(!m||m.t>S.t||S.t<=2&&m.t!=S.t)m=B
    if([...m.seen.values()].some(g=>dist(g.c,c)<=U[g.k].rg+1))continue;
    const o=CELLS.filter(x=>!sn.has(x)&&!WALL.has(x)&&!BASE.includes(x)&&x!=c&&sees(x,c,3)).sort((a,b)=>dist(b,c)-dist(a,c)||dist(a,BASE[1-p])-dist(b,BASE[1-p]));
    if(o.length)m.seen.set(m.ghost--,{k:'marks',c:o[0],h:1,b:0,fz:0,t:S.t,vis:-1})}
-  const f=S.base[1-p]+(m.kills||0)*9;m.calm=m.seen.size&&f==m.last||!m.seen.size?(m.calm||0)+1:0;m.last=f;m.t=S.t;m.plan=null}
+  const f=S.base[1-p]+(m.kills||0)*9;m.calm=m.seen.size&&f==m.last||!m.seen.size?(m.calm||0)+1:0;m.last=f;m.t=S.t;m.plan=null;m.n=0}
  for(const c of S.nests){const n=(m.nest||={})[c]||=({h:R.camp,f:0,t:S.t});if(sn.has(c)){const k=campAt(S,c),f=fireAt(S,c);if(!!n.h!=!!k)m.plan=null;n.h=k?k.h:0;n.f=f?f.n:0;n.t=S.t}}
  m.mine=S.u.filter(u=>u.o==p).map(u=>({i:u.i,c:u.c,h:u.h}));m.ids=ids;return m}
 function belief(S,m){const p=S.p,B=copy(S);B.sim=1;B.log=[];B.u=B.u.filter(u=>u.o==p||m.ids.has(u.i));
@@ -286,12 +295,12 @@ function options(S,T){const p=S.p,out=[],goal=BASE[1-p],foe=S.u.filter(u=>u.o!=p
  const place=(u,c)=>{let d=0;for(const f of foe)if(!f.fz&&T[f.i]&&T[f.i][c])d+=atk(f);let q=9;for(const f of foe)q=Math.min(q,dist(f.c,c));
   return drive*BW.adv[u.k]*(10-dist(c,goal))+BW.view*2*VIEW[U[u.k].see][c]-(d>=u.h?worth(u)*.35:d*.25)+(U[u.k].rg>1?Math.min(q,3)*.15:0)-(S.camp.length?Math.min(...S.camp.map(k=>dist(k.c,c)))*.05:0)};
  for(const u of mine)if(usable(S,u)){const best=new Map(),move=[];for(const c of spots(S,u)){const s=place(u,c);if(c!=u.c)move.push([s,c]);
-   for(const t of targets(S,u,c)){const v=at(S,t);if(v&&v.g&&!mine.some(x=>sees(x==u?c:x.c,t,U[x.k].see)))continue;let l=best.get(t);if(!l)best.set(t,l=[]);l.push([s,c])}}
+   for(const t of targets(S,u,c)){if(dull(S,u.i,t))continue;const v=at(S,t);if(v&&v.g&&!mine.some(x=>sees(x==u?c:x.c,t,U[x.k].see)))continue;let l=best.get(t);if(!l)best.set(t,l=[]);l.push([s,c])}}
   for(const[t,l]of best)for(const[,c]of l.sort((a,b)=>b[0]-a[0]).slice(0,2))out.push({u:u.i,c,t});
   for(const[,c]of move.sort((a,b)=>b[0]-a[0]).slice(0,3))out.push({u:u.i,c});
   if(foe.length&&move.length&&!u.at){const n=foe.reduce((a,f)=>dist(f.c,u.c)<dist(a.c,u.c)?f:a);const c=move.reduce((a,b)=>dist(b[1],n.c)<dist(a[1],n.c)?b:a)[1];out.push({u:u.i,c})}}
  if(mine.length<9){const sp=spawns(S);if(sp.length){const o=sp.map(c=>[c,dist(c,goal)+(foe.some(f=>T[f.i]&&T[f.i][c])?.5:0)]).sort((a,b)=>a[1]-b[1]);for(const k of roster(S.clan[p]))if(U[k].cost<=S.pts[p])for(const[c]of o.slice(0,k=='marks'?1:2))out.push({spawn:k,c})}}
- if(canPower(S)){let cs=powerCells(S);if(S.clan[p]==1)cs=cs.filter(c=>!at(S,c).g);if(S.clan[p]==2)cs=cs.map(c=>[place({k:'scout',h:2,b:0},c),c]).sort((a,b)=>b[0]-a[0]).slice(0,4).map(x=>x[1]);for(const c of cs)out.push({power:c})}
+ if(canPower(S)&&!(BW.shy&&((S.t*7919+p*31)%100)<BW.shy*100)){let cs=powerCells(S);if(S.clan[p]==1)cs=cs.filter(c=>!at(S,c).g);if(S.clan[p]==2)cs=cs.map(c=>[place({k:'scout',h:2,b:0},c),c]).sort((a,b)=>b[0]-a[0]).slice(0,4).map(x=>x[1]);for(const c of cs)out.push({power:c})}
  return out}
 // Your strongest quick answer: best attack, repeated.
 function answer(S){const p=1-S.p;for(const u of S.u){if(u.o==S.p)u.fz=0;u.mv=u.at=u.pd=0;u.oh=0;if(u.fz)u.mv=u.at=1}S.p=p;S.pts[p]=6;
@@ -299,14 +308,15 @@ function answer(S){const p=1-S.p;for(const u of S.u){if(u.o==S.p)u.fz=0;u.mv=u.a
     const s=(v?v.o==p?Math.min(heal(u),U[v.k].hp-v.h)*.5:a>=v.h?worth(v):.55*BW.val[v.k]*a/U[v.k].hp:k?(a>=k.h?2:.3):a>=S.base[1-p]?1e3:baseWorth(S.base[1-p])-baseWorth(S.base[1-p]-a))*w-(c==u.c?0:.02);
     if(s>bs)bs=s,b={u:u.i,c,t}}}
   if(!b)break;go(S,b)}}
-function think(S,m){const p=S.p,B=belief(S,m),T={};drive=BW.push*(1+BW.heat*Math.max(0,m.calm-1)+BW.late*Math.max(0,S.t-16));for(const f of B.u)if(f.o!=p)T[f.i]=reachMap(B,f);
+function think(S,m){const was={...BW};Object.assign(BW,LV[S.lv??3]);try{plan(S,m)}finally{Object.assign(BW,was)}}
+function plan(S,m){const p=S.p,B=belief(S,m),T={};drive=BW.push*(1+BW.heat*Math.max(0,m.calm-1)+BW.late*Math.max(0,S.t-16));for(const f of B.u)if(f.o!=p)T[f.i]=reachMap(B,f);
  const t0=Date.now(),key=X=>X.u.map(u=>u.i+'.'+u.c+'.'+u.h+(u.mv*4+u.at*2+u.oh)).join()+X.pts[p]+X.base[1-p]+X.camp.map(k=>k.h)+X.fire.length;
  let beam=[{S:B,a:[],v:judge(B,p,T)}],all=[...beam],n=0;const met=new Set();
- for(let d=0;d<11&&beam.length;d++){const nx=[];for(const b of beam){if(b.S.win>=0)continue;for(const a of options(b.S,T)){if(++n>BW.cap||Date.now()-t0>BW.ms)break;const X=copy(b.S);go(X,a);const k=key(X);if(met.has(k))continue;met.add(k);nx.push({S:X,a:[...b.a,a],v:judge(X,p,T)})}}
+ for(let d=0;d<Math.min(11,BW.acts-(m.n||0))&&beam.length;d++){const nx=[];for(const b of beam){if(b.S.win>=0)continue;for(const a of options(b.S,T)){if(++n>BW.cap||Date.now()-t0>BW.ms)break;const X=copy(b.S);go(X,a);const k=key(X);if(met.has(k))continue;met.add(k);nx.push({S:X,a:[...b.a,a],v:judge(X,p,T)})}}
   nx.sort((a,b)=>b.v-a.v);beam=nx.slice(0,BW.beam);all.push(...beam)}
  all.sort((a,b)=>b.v-a.v);let best=null;for(const x of all.slice(0,BW.keep)){let f=x.v;if(x.S.win<0){const Y=copy(x.S);answer(Y);const w=BW.reply/Math.sqrt(drive);f=x.v*(1-w)+judge(Y,p,null)*w}f+=Math.random()*BW.whim;if(!best||f>best.f)best={f,a:x.a}}
  m.plan=best.a;m.known=new Set(m.ids)}
-function botStep(S){for(let i=0;i<3;i++){const m=recall(S);if(!m.plan||[...m.ids].some(x=>!m.known.has(x)))think(S,m);const a=m.plan.shift();if(!a){m.plan=[];return null}
+function botStep(S){for(let i=0;i<3;i++){const m=recall(S);if(!m.plan||[...m.ids].some(x=>!m.known.has(x)))think(S,m);const a=m.plan.shift();if(!a||m.n>=(LV[S.lv??3].acts||99)){m.plan=[];return null}m.n=(m.n||0)+1;
   if(a.power!=null){if(canPower(S)&&powerCells(S).includes(a.power))return{power:a.power}}
   else if(a.spawn){if(U[a.spawn].cost<=S.pts[S.p]&&spawns(S).includes(a.c))return{spawn:a.spawn,c:a.c}}
   else{const u=S.u.find(x=>x.i==a.u);if(u&&u.o==S.p&&usable(S,u)&&(a.c==u.c||reach(S,u).includes(a.c))){if(a.t!=null&&(at(S,a.t)||campAt(S,a.t)||BASE.includes(a.t))){if(a.c!=u.c||targets(S,u).includes(a.t))return{u,c:a.c,t:a.t}}else if(a.c!=u.c)return{u,c:a.c}}}
@@ -667,7 +677,7 @@ const $=i=>document.getElementById(i),CN=['ember','pale','grave','verd'],BCOL=['
 const esc=s=>String(s).replace(/[&<>"']/g,m=>'&#'+m.charCodeAt()+';');
 const dots=n=>`<span class="c">${'<i></i>'.repeat(n)}</span>`;
 const icon=(k,q)=>`<img src="${Stage.portrait(k,CN[q])}" alt="">`,sfx=Stage.sfx;
-let S=fresh(0,1,2),sel=null,peek=null,lastT=0,turnPts=-1,mode=null,hist=[],busy=false,lock=false,cover=false,last=-2,net=null,els=new Map();
+let S={...fresh(0,1,2),lv:1},sel=null,peek=null,lastT=0,turnPts=-1,mode=null,hist=[],busy=false,lock=false,cover=false,last=-2,net=null,els=new Map();
 // whose eyes the board is drawn through: -1 shows nothing, 2 shows all
 const eyes=()=>S.win>=0?2:cover?-1:S.mode==3?net.seat:S.mode==2?0:lock?1-S.p:S.p;
 const sight=()=>{const e=eyes();return e==2?new Set(CELLS):e<0?new Set():vis(S,e)};
@@ -698,7 +708,7 @@ function draw(){
  $('pts').hidden=me==2;$('pts').setAttribute('aria-label',pts+' gold');$('pts').innerHTML=`<b>${pts}</b>`+Array.from({length:R.cap},(_,i)=>`<i style="--n:${i}" class="${i<pts-use?'on':i<pts?'use':i<next&&my?'next':''}${i>=pts&&i<paid?' paid':''}"></i>`).join('');
  if(my&&S.t!=lastT){lastT=S.t;if(S.t>1)$('pts').className='pay';turnPts=S.pts[w];if(S.t>1)Stage.idle().then(()=>{ban('Your turn',`${pts} gold to spend`);sfx('turn')})}
  if(S.win>=0&&lastT!=-1){lastT=-1;const w1=S.win,m1=S.mode;Stage.idle().then(()=>{ban(S.mode<2?`${C[S.clan[S.win]].n} wins`:S.win==w?'Victory':'Defeat','',2600);sfx(m1<2||w1==w?'win':'lose')})}
- if(S.win>=0)t=`${C[S.clan[S.win]].n} wins on turn ${S.t}. Tap New for a rematch.`;
+ if(S.win>=0)t=S.mode==2?`${S.win==w?'You beat':'You lost to'} the ${LVN[S.lv??3]} bot on turn ${S.t}. Tap New for a rematch.`:`${C[S.clan[S.win]].n} wins on turn ${S.t}. Tap New for a rematch.`;
  else if(S.mode==3&&net.gone)t='This match no longer exists.';
  else if(S.mode==3&&!my&&!u)t=net.full?`You are ${k.n}. Waiting for ${C[S.clan[1-w]].n} to finish their turn.`:'Your turn is saved. Waiting for the other player to join with your code.';
  else if(busy)t=`${C[S.clan[1]].n} is moving in the fog...`;
@@ -761,12 +771,14 @@ function bot(){busy=true;const g=game;let n=0;const seen=b=>{const V=sight();ret
   if(b.t!=null&&b.c!=b.u.c){const show=seen(b),ev=botDo(S,{u:b.u,c:b.c});draw();pops(ev);then(show?220:20,()=>S.u.includes(b.u)&&targets(S,b.u).includes(b.t)?act({u:b.u,c:b.u.c,t:b.t}):go())}else act(b)};
  then(400,go)}
 $('c0').innerHTML=$('c1').innerHTML=C.map((k,i)=>`<option value="${i}">${k.n}: ${k.pw}, ${U[k.u].n}</option>`).join('');$('c1').value=1;
-const setup=on=>{$('setup').hidden=!on;$('join').hidden=true;draw();if(on){$('send').hidden=$('pass').hidden=true;$('setup').scrollIntoView({block:'nearest'})}};
+const LVD=['Overlooks attacks and rarely plans. Good for learning.','Takes what is in front of it, but misses chances.','Fewer slips, and it thinks about your reply.','Plans the whole turn and punishes mistakes.'];let lv=1;try{const q=localStorage.getItem('clanskirmishlevel');if(q in LVN)lv=+q}catch{}
+const levels=()=>{$('lvs').hidden=$('mode').value!='2';$('lvs').querySelector('div').innerHTML=LVN.map((n,i)=>`<button type="button" role="radio" aria-checked="${i==lv}" data-l="${i}">${n}</button>`).join('');$('lvd').textContent=LVD[lv]};$('mode').onchange=levels;$('lvs').onclick=e=>{const l=e.target.dataset.l;if(l){lv=+l;try{localStorage.setItem('clanskirmishlevel',l)}catch{}levels()}};
+const setup=on=>{if(on)levels();$('setup').hidden=!on;$('join').hidden=true;draw();if(on){$('send').hidden=$('pass').hidden=true;$('setup').scrollIntoView({block:'nearest'})}};
 $('new').onclick=()=>{$('mode').value='2';setup(true)};$('cancel').onclick=()=>setup(false);
 $('c0').onchange=$('c1').onchange=e=>{if($('c0').value==$('c1').value){const o=e.target.id=='c0'?$('c1'):$('c0');o.value=(+o.value+1)%4}};
 $('setup').onsubmit=async e=>{e.preventDefault();const live=$('mode').value=='3';$('sm').textContent='';
  if(live){$('sm').textContent='Setting up the live match...';if(!await host())return}
- game++;wipe=true;BOT[0]=BOT[1]=null;if(!live)net=null;busy=lock=cover=false;hist=[];sel=mode=peek=null;if(!live)S=fresh(+$('c0').value,+$('c1').value,+$('mode').value,$('camps').checked);$('sm').textContent='';setup(false);scrollTo({top:0});opening()};
+ game++;wipe=true;BOT[0]=BOT[1]=null;if(!live)net=null;busy=lock=cover=false;hist=[];sel=mode=peek=null;if(!live)S=fresh(+$('c0').value,+$('c1').value,+$('mode').value,$('camps').checked),S.lv=lv;$('sm').textContent='';setup(false);scrollTo({top:0});opening()};
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('out').value);$('copy').textContent='Copied'}catch{$('out').focus();$('out').select();$('copy').textContent='Select and copy the code above'}setTimeout(()=>$('copy').textContent='Copy code',2500)};
 $('load').onclick=()=>{try{const n=unpack($('in').value);game++;wipe=true;net=null;S=n;busy=lock=cover=false;hist=[];sel=mode=peek=null;$('setup').hidden=$('join').hidden=true;$('in').value='';$('lmsg').textContent='';draw();scrollTo({top:0})}catch{$('lmsg').textContent='That code is incomplete. Copy the whole message and try again.'}};
 // ---- Live play: one shared match, kept in the page's database ----
