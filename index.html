@@ -399,11 +399,11 @@ function doPower(S,c){rec(S,[3,c]);const k=S.clan[S.p],u=at(S,c);if(!S.sim)S.fx=
  look(S);say(S,`${C[k].n} uses ${C[k].pw}`);return ev}
 function endTurn(S){rec(S,[4]);const ev=[];for(const u of[...S.u])if(u.o==S.p&&S.u.includes(u))burn(S,u,ev);for(const u of S.u)u.sc=0;for(const f of S.fire)f.n--;S.fire=S.fire.filter(f=>f.n>0);for(const u of S.u)if(u.o==S.p)Object.assign(u,{mv:0,at:0,pd:0,oh:0,fz:0});
  // mines: whoever ends enough turns in a row on one owns it until someone else does the same
- S.mine.forEach((m,i)=>{const u=at(S,MINES[i]),p=S.p;if(m.by>=0&&u?.o!=m.by)m.by=-1,m.n=0;if(u?.o==p&&m.o!=p){m.n=m.by==p?m.n+1:1;m.by=p;if(m.n>=R.hold){m.o=p;m.by=-1;m.n=0;ev.push([u.c,'Mine taken']);say(S,`${C[S.clan[p]].n} takes ${i==2?'the great mine':'a gold mine'}`,u.c,i==2?`${C[S.clan[p]].n} holds the great mine`:null,p)}}});
+ S.mine.forEach((m,i)=>{const u=at(S,MINES[i]),p=S.p;if(m.by>=0&&u?.o!=m.by)m.by=-1,m.n=0;if(u?.o==p&&m.o!=p){m.n=m.by==p?m.n+1:1;m.by=p;if(m.n>=R.hold){m.o=p;m.by=-1;m.n=0;ev.push([u.c,'Mine taken']);say(S,`${C[S.clan[p]].n} takes ${i==2?'the great mine':'a gold mine'}`,u.c,i==2?`${C[S.clan[p]].n} holds the great mine`:null,p)}else ev.push([u.c,`${R.hold-m.n} more turn`])}});
  // beasts come back to an empty nest
  for(const k of S.rise)k.n--;S.rise=S.rise.filter(k=>{if(k.n>0||!free(S,k.c)||fireAt(S,k.c))return true;S.camp.push({c:k.c,h:beastHp(k.c)});return false});
  S.p=1-S.p;S.t++;S.pts[S.p]=Math.min(R.cap,S.pts[S.p]+income(S,S.p));S.cd[S.p]=Math.max(0,S.cd[S.p]-1);
- for(const u of S.u)if(u.o==S.p&&u.fz){u.fz=2;u.mv=u.at=1}S.sn=[];look(S);S.dead=(S.dead||[]).filter(d=>d[3]>=S.t-1);return ev.filter(e=>/^Mine/.test(e[1]))}
+ for(const u of S.u)if(u.o==S.p&&u.fz){u.fz=2;u.mv=u.at=1}S.sn=[];look(S);S.dead=(S.dead||[]).filter(d=>d[3]>=S.t-1);return ev.filter(e=>/^Mine|more turn/.test(e[1]))}
 // ---- Practice bot ----
 // It plans a whole turn: tries many sequences of actions, imagines your best reply to each, keeps the safest strong one.
 // It only uses what it can see, plus its memory of units that slipped into the fog. It never reads hidden positions.
@@ -1156,7 +1156,7 @@ function card(u,b,my,w){const on=!!(u||b);$('card').hidden=!on;$('shop').hidden=
  let pic,name,st,d,x;
  if(u){const q=U[u.k],own=u.o==w;pic=icon(u.k,S.clan[u.o]);name=`${C[S.clan[u.o]].n} ${q.n}`;d=SHORT[u.k]||q.d;
   st=!own?(my?'Enemy. Threatens the red hexes.':'Enemy.'):S.win>=0?'Yours.':S.p!=w?'Standing by.':u.fz?'Frozen this turn.':canMove(u)&&u.at&&usable(S,u)?'Attacked. Can still move.':u.at?'Spent.':!usable(S,u)?'Spent.':u.mv?'Moved. Can still attack.':u.pd?'Ready again.':u.k=='duel'?'Ready. Move and attack, any order.':'Ready. Move, then attack.';
-  if(!own&&u.fz)st='Enemy. Frozen next turn.';if(u.oh)st+=' Overheated.';if(u.b)st+=` Beast strength +${u.b}.`;
+  if(!own&&u.fz)st='Enemy. Frozen next turn.';if(u.oh)st+=' Overheated.';if(u.b)st+=` Beast strength +${u.b}.`;{const i=mineAt(u.c),q=S.mine[i];if(q&&q.o!=u.o&&own)st=q.by==u.o&&q.n?`Taking the mine. ${R.hold-q.n} more turn.`:`Hold here ${R.hold} turns to take the mine.`}
   if(own&&my&&usable(S,u)&&reach(S,u).some(c=>burns(S,u,c)))d=`<b class="hot">${u.h<=1?'Orange hexes burn. It would not survive.':'Orange hexes burn for 1.'}</b>`;
   const up=u.b?'up':'';x=[['Health',`${u.h}/${q.hp}`,u.h<q.hp?'hurt':''],['Move',move(u),up],['Attack',atk(u),up||(u.oh?'up':'')],...(q.heal?[['Heal',heal(u),up]]:[]),['Range',q.rg,''],['Sight',q.see,'']]}
  else if(b.base!=null){const o=b.base;pic=`<img src="${Stage.portrait('fort-'+CN[S.clan[o]]+'-'+(S.base[o]<=0?2:S.base[o]<=R.base/3?1:0),'')}" alt="">`;name=C[S.clan[o]].n+' castle';st=o==w?'Yours.':'Enemy.';d=o==w?'If it falls, you lose.':'Bring it down to win.';x=[['Health',`${S.base[o]}/${R.base}`,S.base[o]<R.base?'hurt':''],['Gold a turn',R.income,''],['Sight',R.sight,'']]}
